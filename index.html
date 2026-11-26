@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Орбита</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#f4f1ff;--surface:#fff;--text:#1b1630;--muted:#7b7595;--accent:#6c4cff;--accent2:#ff5fa2;--mine:#6c4cff;--mine-t:#fff;--theirs:#fff;--line:#e8e3fa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0c1d;--surface:#1a1630;--text:#f1eeff;--muted:#9d97bb;--theirs:#241f40;--line:#2c2650}}
+:root[data-theme="dark"]{--bg:#0f0c1d;--surface:#1a1630;--text:#f1eeff;--muted:#9d97bb;--theirs:#241f40;--line:#2c2650}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"SF Pro Text",system-ui,"Segoe UI",sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.view{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);transition:transform .28s ease}
+#chat{transform:translateX(100%)}
+#chat.open{transform:none}
+header{padding:16px 18px 10px;display:flex;align-items:center;gap:12px}
+h1{font-size:26px;letter-spacing:-.5px;flex:1}
+h1 span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ib{width:44px;height:44px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:18px;border:1px solid var(--line)}
+.search{margin:0 18px 8px;padding:11px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:15px}
+#list{flex:1;overflow-y:auto;padding:4px 10px}
+.row{display:flex;gap:12px;align-items:center;padding:10px;border-radius:16px;width:100%;text-align:left}
+.row:active{background:var(--surface)}
+.av{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:18px;flex:none}
+.mid{flex:1;min-width:0}
+.nm{font-weight:600;font-size:16px}
+.pv{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.meta{text-align:right;font-size:12px;color:var(--muted)}
+.badge{display:inline-block;margin-top:4px;min-width:20px;padding:2px 6px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
+.top{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .mid{line-height:1.2}
+.st{font-size:12px;color:var(--accent)}
+#msgs{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:78%;padding:9px 13px;border-radius:18px;font-size:15.5px;line-height:1.35;background:var(--theirs);align-self:flex-start;border-bottom-left-radius:6px;word-wrap:break-word}
+.m.me{background:linear-gradient(135deg,var(--accent),#8a5cff);color:var(--mine-t);align-self:flex-end;border-radius:18px;border-bottom-right-radius:6px}
+.m small{display:block;font-size:10.5px;opacity:.6;text-align:right;margin-top:2px}
+.typing{color:var(--muted);font-size:13px;padding:0 16px 4px;height:18px}
+form{display:flex;gap:8px;padding:8px 12px 12px;background:var(--bg)}
+input{flex:1;padding:12px 16px;border-radius:22px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:16px;outline:0}
+.send{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:18px}
+#call{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 30%,#6c4cff,#1a1040 70%);color:#fff;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#call.on{display:flex}
+.ring{width:130px;height:130px;border-radius:50%;display:grid;place-items:center;font-size:46px;font-weight:700;margin-bottom:14px;animation:p 1.6s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(255,255,255,.4)}100%{box-shadow:0 0 0 40px rgba(255,255,255,0)}}
+#call h2{font-size:26px}
+#ct{opacity:.8;font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:22px;margin-top:40px}
+.ctl button{width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.18);font-size:24px;color:#fff}
+.ctl .end{background:#ff3b5c}
+#toast{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:11px 14px;box-shadow:0 8px 30px rgba(60,30,160,.25);transform:translateY(-140%);transition:transform .5s cubic-bezier(.34,1.56,.64,1);font-size:14px}
+#toast.on{transform:none}
+#auth{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 0%,rgba(108,76,255,.35),transparent 60%),var(--bg)}
+#auth.on{display:flex}
+.logo{font-size:52px;text-align:center}
+#auth h2{text-align:center;font-size:32px;letter-spacing:-.5px;margin:4px 0 2px}
+#auth p.sub{text-align:center;color:var(--muted);margin-bottom:22px}
+.tabs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:14px}
+.tabs button{flex:1;padding:10px;border-radius:10px;font-weight:600;color:var(--muted)}
+.tabs button.a{background:linear-gradient(135deg,var(--accent),#8a5cff);color:#fff}
+#auth input{width:100%;margin-bottom:10px;border-radius:14px}
+.pri{width:100%;padding:14px;border-radius:14px;color:#fff;font-weight:700;font-size:16px;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.or{text-align:center;color:var(--muted);font-size:13px;margin:14px 0}
+.gbtn{width:100%;padding:13px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-weight:600;font-size:16px}
+.gbtn b{background:linear-gradient(90deg,#4285f4,#ea4335,#fbbc05,#34a853);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:18px;margin-right:6px}
+#aerr{color:#ff4d6d;font-size:13px;min-height:18px;margin-bottom:6px;text-align:center}
+body{max-width:480px;margin:0 auto;position:relative;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:manipulation}
+@media(min-width:600px){body{box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(60,30,160,.2)}}
+svg{display:block}
+.view{transition:transform .38s cubic-bezier(.22,1,.36,1)}
+.ib,.row,.send,.pri,.gbtn,.ctl button{transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
+.ib:active,.send:active,.ctl button:active{transform:scale(.86)}
+.pri:active,.gbtn:active,.row:active{transform:scale(.97)}
+.row:active .av{transform:scale(1.12) rotate(-6deg)}
+.av{transition:transform .3s}
+.logo{display:flex;justify-content:center;animation:fl 4s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-8px)}}
+#auth>*{animation:up .6s both}
+#auth>:nth-child(2){animation-delay:.07s}#auth>:nth-child(3){animation-delay:.14s}#auth>:nth-child(4){animation-delay:.21s}#auth>:nth-child(5){animation-delay:.28s}#auth>:nth-child(6){animation-delay:.35s}
+@keyframes up{from{opacity:0;transform:translateY(18px)}}
+#list.intro .row{animation:up .5s both}
+#list.intro .row:nth-child(2){animation-delay:.08s}#list.intro .row:nth-child(3){animation-delay:.16s}#list.intro .row:nth-child(4){animation-delay:.24s}
+.badge{animation:pop .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{transform:scale(0)}}
+.m:last-child{animation:inL .35s cubic-bezier(.2,.9,.3,1.2)}
+.m.me:last-child{animation-name:inR}
+@keyframes inL{from{opacity:0;transform:translateX(-24px) scale(.9)}}
+@keyframes inR{from{opacity:0;transform:translateX(24px) scale(.9)}}
+.d{display:inline-block;width:5px;height:5px;margin-left:2px;border-radius:50%;background:var(--accent);animation:bn 1s infinite}
+.d:nth-child(2){animation-delay:.15s}.d:nth-child(3){animation-delay:.3s}
+@keyframes bn{40%{transform:translateY(-5px)}}
+#callbtn svg{animation:wg 3.5s infinite}
+@keyframes wg{0%,86%,100%{transform:rotate(0)}90%{transform:rotate(-14deg)}94%{transform:rotate(12deg)}98%{transform:rotate(-8deg)}}
+#theme svg{transition:transform .6s cubic-bezier(.34,1.56,.64,1)}
+#theme.flip svg{transform:rotate(180deg)}
+.send svg{transition:transform .3s}
+.send:active svg{transform:translate(3px,-3px) rotate(12deg)}
+#call.on{animation:cin .35s ease}
+@keyframes cin{from{opacity:0;transform:scale(1.06)}}
+.ctl .end:active{transform:scale(.86) rotate(90deg)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#toast b{display:block}
+#af,#sf{display:block;padding:0;background:none}
+#auth input{padding:15px 18px;font-size:16px}
+#auth .pri{margin-top:4px;padding:16px}
+#auth .tabs{margin-bottom:20px}
+#auth p.sub{margin-bottom:26px}
+.fab{position:absolute;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);width:58px;height:58px;border-radius:20px;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;box-shadow:0 10px 28px rgba(108,76,255,.45);animation:pop .5s .6s both cubic-bezier(.34,1.56,.64,1)}
+#sheet{position:absolute;inset:0;z-index:35;background:rgba(10,5,30,.55);display:none;align-items:flex-end}
+#sheet.on{display:flex}
+#sheet .card{width:100%;background:var(--bg);border-radius:26px 26px 0 0;padding:18px 16px 16px;animation:up .35s both}
+#sheet input{width:100%;margin-bottom:8px}
+#res{max-height:40vh;overflow-y:auto;margin-bottom:8px}
+.empty{color:var(--muted);text-align:center;padding:40px 24px;font-size:15px;line-height:1.5}
+</style>
+</head>
+<body>
+<section id="auth" class="on" style="visibility:hidden">
+  <div class="logo"><svg width="84" height="84" viewBox="0 0 72 72"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c4cff"/><stop offset="1" stop-color="#ff5fa2"/></linearGradient></defs><circle cx="36" cy="36" r="17" fill="url(#lg)"/><ellipse cx="36" cy="36" rx="31" ry="9" transform="rotate(-20 36 36)" fill="none" stroke="url(#lg)" stroke-width="2.5" opacity=".8"/><g><circle cx="66" cy="36" r="3.5" fill="#ff5fa2"/><animateTransform attributeName="transform" type="rotate" from="0 36 36" to="360 36 36" dur="7s" repeatCount="indefinite"/></g></svg></div><h2>Орбита</h2><p class="sub">Общение без лишнего шума</p>
+  <div class="tabs"><button class="a" id="tin">Вход</button><button id="tup">Регистрация</button></div>
+  <form id="af">
+    <input id="em" type="email" placeholder="Email" autocomplete="email">
+    <input id="pw" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password">
+    <div id="aerr"></div>
+    <button class="pri" id="abtn">Войти</button>
+  </form>
+  <form id="sf" style="display:none"><input id="sn" placeholder="Ваше имя" maxlength="40"><input id="su" placeholder="Ник: латиница, цифры, _" maxlength="20" autocapitalize="none"><div id="serr" style="color:#ff4d6d;font-size:13px;min-height:18px;margin-bottom:6px;text-align:center"></div><button class="pri">Готово</button></form></section>
+<div id="sheet"><div class="card"><input id="q" placeholder="Найти по нику, например anna" autocapitalize="none"><div id="res"></div><button class="gbtn" id="sx">Закрыть</button></div></div>
+<div id="toast"></div>
+<section class="view" id="home">
+  <header><h1><span>Орбита</span></h1><button class="ib" id="theme" aria-label="Тема"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 000-16z" fill="currentColor"/></svg></button><button class="ib" id="out" aria-label="Выйти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin:auto"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg></button></header>
+  <div class="search">Поиск по чатам</div>
+  <div id="list"></div><button class="fab" id="fab" aria-label="Новый чат"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin:auto"><path d="M12 5v14M5 12h14"/></svg></button>
+</section>
+<section class="view" id="chat">
+  <div class="top">
+    <button class="ib" id="back" aria-label="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="av" id="cav"></div>
+    <div class="mid"><div class="nm" id="cnm"></div><div class="st" id="cst">в сети</div></div>
+    <button class="ib" id="callbtn" aria-label="Позвонить"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg></button>
+  </div>
+  <div id="msgs"></div>
+  <div class="typing" id="typ"></div>
+  <form id="f"><input id="inp" placeholder="Сообщение" autocomplete="off"><button class="send" aria-label="Отправить"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin:auto"><path d="M21 3L10 14M21 3l-7 18-4-8-8-4z"/></svg></button></form>
+</section>
+<div id="call">
+  <div class="ring av" id="rav"></div><h2 id="rnm"></h2><div id="ct">Вызов…</div>
+  <div class="ctl"><button id="mute" aria-label="Микрофон"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="margin:auto"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button class="end" id="end" aria-label="Завершить"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="margin:auto"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button aria-label="Динамик"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin:auto"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/></svg></button></div>
+</div>
+<script>
+const SB_URL="https://cjvdmslyfnohhxcdbcoc.supabase.co",SB_KEY="sb_publishable_NyHE3hpW6art4DmQPiVkPw_JIvoQ8KA";
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=id=>document.getElementById(id);
+const grads=["#6c4cff,#ff5fa2","#00b894,#0984e3","#ff9f43,#ee5253","#a29bfe,#fd79a8"];
+const bg=g=>"background:linear-gradient(135deg,"+grads[(g||0)%4]+")";
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const tm=d=>new Date(d).toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"});
+let me=null,chats={},cur=null,up=false;
+
+function toast(n,t){const el=$("toast");el.innerHTML="<b>"+esc(n)+"</b>"+esc(t);el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2800)}
+const errRu=m=>/Invalid login/i.test(m)?"Неверный email или пароль":/already registered/i.test(m)?"Этот email уже зарегистрирован":/rate limit/i.test(m)?"Слишком много попыток, подождите":m;
+
+/* ---------- вход ---------- */
+function setMode(u){up=u;$("tin").className=u?"":"a";$("tup").className=u?"a":"";$("abtn").textContent=u?"Создать аккаунт":"Войти";$("aerr").textContent=""}
+$("tin").onclick=()=>setMode(false);$("tup").onclick=()=>setMode(true);
+$("af").onsubmit=async e=>{e.preventDefault();
+ const email=$("em").value.trim(),password=$("pw").value;
+ if(!/^\S+@\S+\.\S+$/.test(email)){$("aerr").textContent="Введите корректный email";return}
+ if(password.length<6){$("aerr").textContent="Пароль — минимум 6 символов";return}
+ $("abtn").disabled=true;
+ const r=up?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+ $("abtn").disabled=false;
+ if(r.error){$("aerr").textContent=errRu(r.error.message);return}
+ if(up&&!r.data.session){$("aerr").textContent="Подтвердите email по ссылке из письма и войдите";return}
+ boot()};
+$("out").onclick=async()=>{await sb.auth.signOut();location.reload()};
+
+function showAuth(){$("auth").style.visibility="visible"}
+function showSetup(){
+ $("auth").style.visibility="visible";
+ ["#auth .tabs","#af"].forEach(s=>document.querySelector(s).style.display="none");
+ $("sf").style.display="block";document.querySelector("#auth .sub").textContent="Создайте профиль"}
+$("sf").onsubmit=async e=>{e.preventDefault();
+ const {data:{user}}=await sb.auth.getUser();
+ const name=$("sn").value.trim(),un=$("su").value.trim().toLowerCase().replace(/^@/,"");
+ if(!name||!/^[a-z0-9_]{3,20}$/.test(un)){$("serr").textContent="Ник: 3–20 символов, латиница, цифры и _";return}
+ const {error}=await sb.from("profiles").insert({id:user.id,name,username:un,color:Math.floor(Math.random()*4)});
+ if(error){$("serr").textContent=error.code==="23505"?"Этот ник занят":error.message;return}
+ boot()};
+
+async function boot(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){showAuth();return}
+ const {data:p}=await sb.from("profiles").select("*").eq("id",session.user.id).maybeSingle();
+ if(!p){showSetup();return}
+ me=p;$("auth").classList.remove("on");
+ $("list").classList.add("intro");setTimeout(()=>$("list").classList.remove("intro"),1200);
+ await loadChats();subscribe()}
+
+/* ---------- данные ---------- */
+async function loadChats(){
+ const {data:ms}=await sb.from("chat_members").select("chat_id,last_read").eq("user_id",me.id);
+ const ids=(ms||[]).map(m=>m.chat_id);chats={};
+ if(ids.length){
+  const [{data:others},{data:msgs}]=await Promise.all([
+   sb.from("chat_members").select("chat_id,profiles(id,name,username,color)").in("chat_id",ids).neq("user_id",me.id),
+   sb.from("messages").select("*").in("chat_id",ids).order("created_at",{ascending:false}).limit(400)]);
+  ms.forEach(m=>chats[m.chat_id]={id:m.chat_id,lr:m.last_read,o:null,m:[],u:0});
+  (others||[]).forEach(o=>{if(chats[o.chat_id])chats[o.chat_id].o=o.profiles});
+  (msgs||[]).reverse().forEach(x=>addMsg(x));
+ }
+ renderList()}
+function addMsg(x){const c=chats[x.chat_id];if(!c||c.m.some(y=>y.id===x.id))return false;
+ c.m.push(x);if(x.sender!==me.id&&cur!==x.chat_id&&new Date(x.created_at)>new Date(c.lr))c.u++;return true}
+
+function renderList(){
+ const a=Object.values(chats).sort((x,y)=>(y.m[y.m.length-1]?.created_at||"").localeCompare(x.m[x.m.length-1]?.created_at||""));
+ $("list").innerHTML=a.length?a.map(c=>{const l=c.m[c.m.length-1],o=c.o||{name:"?",color:0};
+  return `<button class="row" data-i="${c.id}"><div class="av" style="${bg(o.color)}">${esc(o.name[0]||"?")}</div><div class="mid"><div class="nm">${esc(o.name)}</div><div class="pv">${l?(l.sender===me.id?"Вы: ":"")+esc(l.body):"Нет сообщений"}</div></div><div class="meta">${l?tm(l.created_at):""}${c.u?`<br><span class="badge">${c.u}</span>`:""}</div></button>`}).join("")
+ :'<div class="empty">Пока нет чатов.<br>Нажмите «+» и найдите человека по нику.</div>'}
+function renderMsgs(){
+ $("msgs").innerHTML=chats[cur].m.map(x=>`<div class="m ${x.sender===me.id?"me":""}">${esc(x.body)}<small>${tm(x.created_at)}</small></div>`).join("");
+ $("msgs").scrollTop=1e9}
+async function markRead(id){const c=chats[id];c.u=0;c.lr=new Date().toISOString();renderList();
+ await sb.from("chat_members").update({last_read:c.lr}).eq("chat_id",id).eq("user_id",me.id)}
+function openChat(id){cur=id;const o=chats[id].o||{name:"?",color:0,username:""};
+ $("cav").style.cssText=bg(o.color);$("cav").textContent=o.name[0];$("cnm").textContent=o.name;$("cst").textContent="@"+o.username;
+ renderMsgs();$("chat").classList.add("open");markRead(id)}
+$("list").onclick=e=>{const r=e.target.closest(".row");if(r)openChat(r.dataset.i)};
+$("back").onclick=()=>{$("chat").classList.remove("open");cur=null;renderList()};
+$("f").onsubmit=async e=>{e.preventDefault();const v=$("inp").value.trim();if(!v||!cur)return;$("inp").value="";
+ const {data,error}=await sb.from("messages").insert({chat_id:cur,body:v}).select().single();
+ if(error){toast("Ошибка","Сообщение не отправлено");$("inp").value=v;return}
+ addMsg(data);renderMsgs();renderList()};
+$("callbtn").onclick=()=>toast("Звонки","Появятся в версии 0.6.0");
+
+/* ---------- реальное время ---------- */
+function subscribe(){
+ sb.channel("orbita")
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{const x=p.new;
+  if(!chats[x.chat_id]){loadChats();return}
+  if(!addMsg(x))return;
+  if(cur===x.chat_id){renderMsgs();markRead(x.chat_id)}
+  else if(x.sender!==me.id)toast(chats[x.chat_id].o?.name||"Сообщение",x.body);
+  renderList()})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_members",filter:"user_id=eq."+me.id},()=>loadChats())
+ .subscribe()}
+
+/* ---------- новый чат ---------- */
+const closeSheet=()=>{$("sheet").classList.remove("on");$("q").value="";$("res").innerHTML=""};
+$("fab").onclick=()=>{$("sheet").classList.add("on");$("q").focus()};
+$("sx").onclick=closeSheet;
+let st;$("q").oninput=()=>{clearTimeout(st);st=setTimeout(async()=>{
+ const q=$("q").value.trim().toLowerCase().replace(/^@/,"").replace(/[^a-z0-9_]/g,"");
+ if(q.length<2){$("res").innerHTML="";return}
+ const {data}=await sb.from("profiles").select("id,name,username,color").ilike("username",q+"%").neq("id",me.id).limit(8);
+ $("res").innerHTML=(data||[]).map(p=>`<button class="row" data-u="${p.id}"><div class="av" style="${bg(p.color)}">${esc(p.name[0])}</div><div class="mid"><div class="nm">${esc(p.name)}</div><div class="pv">@${esc(p.username)}</div></div></button>`).join("")||'<div class="empty">Никого не найдено</div>'},300)};
+$("res").onclick=async e=>{const r=e.target.closest(".row");if(!r)return;
+ const {data,error}=await sb.rpc("start_chat",{other:r.dataset.u});
+ if(error){toast("Ошибка","Не удалось создать чат");return}
+ closeSheet();if(!chats[data])await loadChats();openChat(data)};
+
+/* ---------- интерфейс ---------- */
+try{const vv=window.visualViewport;if(vv)vv.addEventListener("resize",()=>{document.documentElement.style.height=vv.height+"px"})}catch(e){}
+$("theme").onclick=()=>{$("theme").classList.toggle("flip");const r=document.documentElement;const d=getComputedStyle(r).getPropertyValue("--bg").trim()==="#0f0c1d";r.dataset.theme=d?"light":"dark"};
+boot();
+</script>
+</body>
+</html>
